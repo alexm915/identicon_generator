@@ -21,7 +21,7 @@ The app automatically creates a unique avatar seed, randomizes avatar parameters
 
 ## Demo Workflow
 
-1. Open `main.html` in a browser.
+1. Open `random_avatar.html` in a browser.
 2. A new avatar is generated automatically.
 3. Click **Generate New Avatar** to create another avatar.
 4. Click **Download 512x512 PNG** to save the avatar locally.
