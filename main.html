@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Random Avatar Generator</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: #f5f7fb;
+      color: #111827;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 24px;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 28px;
+    }
+
+    p {
+      color: #4b5563;
+      line-height: 1.6;
+    }
+
+    .layout {
+      display: flex;
+      gap: 32px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      margin-top: 24px;
+    }
+
+    .preview {
+      flex: 0 0 320px;
+    }
+
+    .preview-box {
+      width: 320px;
+      height: 320px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #e5e7eb;
+      overflow: hidden;
+    }
+
+    /* 预览大小 */
+    minidenticon-svg svg {
+      width: 320px;
+      height: 320px;
+      display: block;
+    }
+
+    .info {
+      flex: 1 1 320px;
+      min-width: 280px;
+    }
+
+    .row {
+      margin-bottom: 14px;
+    }
+
+    .label {
+      font-size: 13px;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+
+    .value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #f3f4f6;
+      padding: 10px 12px;
+      border-radius: 10px;
+      word-break: break-all;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .primary {
+      background: #111827;
+      color: #ffffff;
+    }
+
+    .secondary {
+      background: #e5e7eb;
+      color: #111827;
+    }
+
+    .hint {
+      margin-top: 18px;
+      font-size: 13px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Random Avatar Generator</h1>
+    <p>
+      Each click generates a new unique avatar seed and randomizes the avatar parameters.
+      You can download the result as a 512x512 PNG file.
+    </p>
+
+    <div class="layout">
+      <div class="preview">
+        <div class="preview-box" id="previewBox">
+          <minidenticon-svg id="avatar" username="" saturation="80" lightness="45">
+          </minidenticon-svg>
+        </div>
+      </div>
+
+      <div class="info">
+        <div class="row">
+          <div class="label">Seed</div>
+          <div class="value" id="seedValue"></div>
+        </div>
+
+        <div class="row">
+          <div class="label">Saturation</div>
+          <div class="value" id="saturationValue"></div>
+        </div>
+
+        <div class="row">
+          <div class="label">Lightness</div>
+          <div class="value" id="lightnessValue"></div>
+        </div>
+
+        <div class="row">
+          <div class="label">Background Color</div>
+          <div class="value" id="bgValue"></div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="generateBtn">Generate New Avatar</button>
+          <button class="secondary" id="downloadBtn">Download 512x512 PNG</button>
+        </div>
+
+        <div class="hint">
+          Note: Uniqueness is tracked locally in this browser using localStorage.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import "https://cdn.jsdelivr.net/npm/minidenticons@4.2.1/minidenticons.min.js";
+
+    const STORAGE_KEY = "usedAvatarSeeds";
+    const avatarEl = document.getElementById("avatar");
+    const previewBox = document.getElementById("previewBox");
+
+    const seedValueEl = document.getElementById("seedValue");
+    const saturationValueEl = document.getElementById("saturationValue");
+    const lightnessValueEl = document.getElementById("lightnessValue");
+    const bgValueEl = document.getElementById("bgValue");
+
+    const generateBtn = document.getElementById("generateBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    let currentState = {
+      seed: "",
+      saturation: 80,
+      lightness: 45,
+      backgroundColor: "#f3f4f6"
+    };
+
+    function loadUsedSeeds() {
+      try {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return new Set(Array.isArray(data) ? data : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveUsedSeeds(seedSet) {
+      // 防止无限增长，这里最多保留最近 5000 个
+      const arr = Array.from(seedSet).slice(-5000);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    }
+
+    function generateUniqueSeed() {
+      const usedSeeds = loadUsedSeeds();
+      let seed;
+
+      do {
+        seed = crypto.randomUUID().toLowerCase();
+      } while (usedSeeds.has(seed));
+
+      usedSeeds.add(seed);
+      saveUsedSeeds(usedSeeds);
+
+      return seed;
+    }
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function randomChoice(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function generateRandomParams() {
+      // 这些就是 avatar 的随机要素
+      const saturation = randomInt(55, 95);
+      const lightness = randomInt(35, 65);
+
+      const bgPalette = [
+        "#f3f4f6",
+        "#e0f2fe",
+        "#ede9fe",
+        "#fae8ff",
+        "#fef3c7",
+        "#dcfce7",
+        "#fee2e2",
+        "#dbeafe",
+        "#fce7f3",
+        "#ecfccb"
+      ];
+
+      const backgroundColor = randomChoice(bgPalette);
+
+      return {
+        saturation,
+        lightness,
+        backgroundColor
+      };
+    }
+
+    function renderAvatar(state) {
+      currentState = state;
+
+      avatarEl.setAttribute("username", state.seed);
+      avatarEl.setAttribute("saturation", String(state.saturation));
+      avatarEl.setAttribute("lightness", String(state.lightness));
+
+      previewBox.style.backgroundColor = state.backgroundColor;
+
+      seedValueEl.textContent = state.seed;
+      saturationValueEl.textContent = String(state.saturation);
+      lightnessValueEl.textContent = String(state.lightness);
+      bgValueEl.textContent = state.backgroundColor;
+    }
+
+    function generateNewAvatar() {
+      const seed = generateUniqueSeed();
+      const params = generateRandomParams();
+
+      renderAvatar({
+        seed,
+        ...params
+      });
+    }
+
+    async function downloadPng() {
+      await customElements.whenDefined("minidenticon-svg");
+      await new Promise(requestAnimationFrame);
+
+      const svg = avatarEl.querySelector("svg");
+      if (!svg) {
+        alert("SVG not found.");
+        return;
+      }
+
+      const size = 512;
+
+      const svgText = new XMLSerializer().serializeToString(svg);
+      const svgBlob = new Blob([svgText], {
+        type: "image/svg+xml;charset=utf-8"
+      });
+
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+
+        const ctx = canvas.getContext("2d");
+
+        // 先填背景色
+        ctx.fillStyle = currentState.backgroundColor;
+        ctx.fillRect(0, 0, size, size);
+
+        // 再绘制 avatar
+        ctx.drawImage(img, 0, 0, size, size);
+
+        const pngUrl = canvas.toDataURL("image/png");
+
+        const a = document.createElement("a");
+        a.href = pngUrl;
+        a.download = `avatar-${currentState.seed}.png`;
+        a.click();
+
+        URL.revokeObjectURL(url);
+      };
+
+      img.onerror = () => {
+        alert("Failed to render PNG.");
+        URL.revokeObjectURL(url);
+      };
+
+      img.src = url;
+    }
+
+    generateBtn.addEventListener("click", generateNewAvatar);
+    downloadBtn.addEventListener("click", downloadPng);
+
+    // 页面打开时先自动生成一个
+    generateNewAvatar();
+  </script>
+</body>
+
+</html>
